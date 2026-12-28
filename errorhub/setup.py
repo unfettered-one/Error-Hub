@@ -6,7 +6,7 @@ setup(
     author="Yash Pakhale",
     author_email="pakhaleyash7@gmail.com",
     url="https://github.com/unfettered-one/Error-Hub.git",
-    version="0.3.0",
+    version="0.3.1",
     packages=find_packages(),
     install_requires=[
         "fastapi==0.116.1",
