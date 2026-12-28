@@ -1,0 +1,94 @@
+name: Release to PyPI
+
+on:
+  push:
+    branches: ["**"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: Dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Skip auto-bump loop
+        run: |
+          MSG="${{ github.event.head_commit.message }}"
+          if [[ "$MSG" == "chore: release v"* ]]; then
+            echo "Auto-bump commit - skipping release."
+            exit 0
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Compute and bump version
+        id: bump
+        run: |
+          python - <<'EOF'
+          import re, os
+
+          setup_path = "errorhub/setup.py"
+          text = open(setup_path).read()
+
+          m = re.search(r'version="(\d+)\.(\d+)\.(\d+)"', text)
+          if not m:
+              raise SystemExit("version string not found in setup.py")
+          major, minor, patch = map(int, m.groups())
+
+          title = os.environ.get("PR_TITLE", "").strip().lower()
+          exact = re.search(r'\d+\.\d+\.\d+', title)
+          if exact:
+              new_version = exact.group(0)
+          elif "major" in title:
+              new_version = f"{major + 1}.0.0"
+          elif "patch" in title or "fix" in title or "hotfix" in title:
+              new_version = f"{major}.{minor}.{patch + 1}"
+          else:  # minor or unspecified
+              new_version = f"{major}.{minor + 1}.0"
+
+          new_text = re.sub(
+              r'version="[\d.]+"',
+              f'version="{new_version}"',
+              text,
+              count=1,
+          )
+          open(setup_path, "w").write(new_text)
+          print(f"new_version={new_version}")
+          EOF
+        env:
+          PR_TITLE: ${{ github.event.head_commit.message }}
+
+      - name: Install build tooling
+        run: pip install build twine
+
+      - name: Build package
+        working-directory: errorhub
+        run: python -m build
+
+      - name: Publish to PyPI
+        working-directory: errorhub
+        env:
+          TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
+          TWINE_PASSWORD: ${{ secrets.PYPI_SECRET }}
+        run: twine upload dist/*
+
+      - name: Commit version bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add errorhub/setup.py
+          git commit -m "chore: release v${{ steps.bump.outputs.new_version }}"
+          git push
