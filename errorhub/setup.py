@@ -6,17 +6,16 @@ setup(
     author="Yash Pakhale",
     author_email="pakhaleyash7@gmail.com",
     url="https://github.com/unfettered-one/Error-Hub.git",
-    version="0.1.9",
+    version="0.2.0",
     packages=find_packages(),
     install_requires=[
         "fastapi==0.116.1",
         "pydantic==2.11.7",
-        "dotenv==0.9.9",
         "requests==2.32.5",
-        "pylint",
-        "build==1.3.0",
-        "twine==6.1.0",
     ],
+    extras_require={
+        "dev": ["pylint", "build==1.3.0", "twine==6.1.0"],
+    },
     entry_points={
         "console_scripts": [],
     },
